@@ -16,8 +16,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           unzip -o borderland-plugin.zip
-          N=$(gh release list --limit 1000 | wc -l)
-          V=0.$((N+2))
+          N=$(gh release list --limit 1000 --json tagName -q '.[].tagName' | grep -c '^v1\.0\.' || true)
+          V=1.0.$N
           sed -i "0,/<version>.*<\/version>/s//<version>$V<\/version>/" pom.xml
           sed -i "s/^version:.*/version: '$V'/" src/main/resources/plugin.yml
           mvn -B package
