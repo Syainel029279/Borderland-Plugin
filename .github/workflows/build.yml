@@ -2,6 +2,8 @@ name: release
 on: [push, workflow_dispatch]
 permissions:
   contents: write
+concurrency:
+  group: release
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,8 +18,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           unzip -o borderland-plugin.zip
-          N=$(gh release list --limit 1000 --json tagName -q '.[].tagName' | grep -c '^v1\.0\.' || true)
-          V=1.0.$N
+          N=$(gh release list --limit 1000 --json tagName -q '.[].tagName' | sed -n 's/^v1\.0\.//p' | sort -n | tail -1)
+          V=1.0.$(( ${N:--1} + 1 ))
           sed -i "0,/<version>.*<\/version>/s//<version>$V<\/version>/" pom.xml
           sed -i "s/^version:.*/version: '$V'/" src/main/resources/plugin.yml
           mvn -B package
