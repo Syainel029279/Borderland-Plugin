@@ -50,3 +50,6 @@ Requirements
 - Compatible Paper API version.
 - Simple installation through the server's "plugins" folder.
 - Optional: Simple Voice Chat for voice chat integration.
+
+
+Note : Boneka / Doll useful for cutscenes at the start of the game, so when you set your doll somewhere and make a pose it will be your cutscene when you start the game
