@@ -22,4 +22,5 @@ jobs:
           sed -i "s/^version:.*/version: '$V'/" src/main/resources/plugin.yml
           mvn -B package
           SHA=$(sha1sum borderland-resourcepack.zip | cut -d' ' -f1)
-          gh release create "v$V" target/*.jar borderland-resourcepack.zip --title "Borderland $V" --notes "SHA1 resource pack: $SHA"
+          printf '\nSHA1 resource pack: %s\n' "$SHA" >> CATATAN.md
+          gh release create "v$V" target/*.jar borderland-resourcepack.zip --title "Borderland $V" --notes-file CATATAN.md
