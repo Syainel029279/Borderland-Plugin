@@ -1,28 +1,67 @@
+
 name: release
+
 on: [push, workflow_dispatch]
+
 permissions:
   contents: write
+
 concurrency:
   group: release
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
+
       - name: Build dan rilis
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           unzip -o borderland-plugin.zip
-          N=$(gh release list --limit 1000 --json tagName -q '.[].tagName' | sed -n 's/^v1\.0\.//p' | sort -n | tail -1)
-          V=1.0.$(( ${N:--1} + 1 ))
+
+          # Ambil versi release terakhir
+          LAST=$(gh release list --limit 1000 --json tagName \
+            -q '[].tagName' \
+            | sed -n 's/^v\([0-9]*\)\.0\.\([0-9]*\)$/\1 \2/p' \
+            | sort -k1,1n -k2,2n \
+            | tail -1)
+
+          if [ -z "$LAST" ]; then
+            MAJOR=1
+            PATCH=0
+          else
+            read MAJOR PATCH <<< "$LAST"
+          fi
+
+          # Sistem Auto Version Rollover
+          if [ "$PATCH" -ge 10 ]; then
+            MAJOR=$((MAJOR + 1))
+            PATCH=0
+          fi
+
+          PATCH=$((PATCH + 1))
+          V="$MAJOR.0.$PATCH"
+
+          echo "New version: $V"
+
           sed -i "0,/<version>.*<\/version>/s//<version>$V<\/version>/" pom.xml
           sed -i "s/^version:.*/version: '$V'/" src/main/resources/plugin.yml
+
           mvn -B package
+
           SHA=$(sha1sum borderland-resourcepack.zip | cut -d' ' -f1)
+
           printf '\nSHA1 resource pack: %s\n' "$SHA" >> CATATAN.md
-          gh release create "v$V" target/*.jar borderland-resourcepack.zip --title "Borderland $V" --notes-file CATATAN.md
+
+          gh release create "v$V" target/*.jar borderland-resourcepack.zip \
+            --title "Borderland $V" \
+            --notes-file CATATAN.md
+          
