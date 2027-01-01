@@ -1,4 +1,3 @@
-
 name: release
 
 on: [push, workflow_dispatch]
@@ -15,6 +14,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -27,21 +28,29 @@ jobs:
         run: |
           unzip -o borderland-plugin.zip
 
-          # Ambil versi release terakhir
-          LAST=$(gh release list --limit 1000 --json tagName \
-            -q '[].tagName' \
-            | sed -n 's/^v\([0-9]*\)\.0\.\([0-9]*\)$/\1 \2/p' \
-            | sort -k1,1n -k2,2n \
-            | tail -1)
+          # Ambil seluruh Git Tags
+          git fetch --force --tags origin
 
-          if [ -z "$LAST" ]; then
+          # Deteksi versi terakhir
+          LAST_TAG=$(git tag -l \
+            | grep -E '^v[0-9]+\.0\.[0-9]+$' \
+            | sort -V \
+            | tail -1 || true)
+
+          if [ -z "$LAST_TAG" ]; then
             MAJOR=1
             PATCH=0
           else
-            read MAJOR PATCH <<< "$LAST"
+            if [[ "$LAST_TAG" =~ ^v([0-9]+)\.0\.([0-9]+)$ ]]; then
+              MAJOR="${BASH_REMATCH[1]}"
+              PATCH="${BASH_REMATCH[2]}"
+            else
+              echo "Invalid version tag"
+              exit 1
+            fi
           fi
 
-          # Sistem Auto Version Rollover
+          # Automatic Version Rollover
           if [ "$PATCH" -ge 10 ]; then
             MAJOR=$((MAJOR + 1))
             PATCH=0
@@ -50,18 +59,21 @@ jobs:
           PATCH=$((PATCH + 1))
           V="$MAJOR.0.$PATCH"
 
+          echo "Previous version: $LAST_TAG"
           echo "New version: $V"
 
+          # Update version
           sed -i "0,/<version>.*<\/version>/s//<version>$V<\/version>/" pom.xml
           sed -i "s/^version:.*/version: '$V'/" src/main/resources/plugin.yml
 
+          # Build plugin
           mvn -B package
 
+          # Resource pack SHA1
           SHA=$(sha1sum borderland-resourcepack.zip | cut -d' ' -f1)
-
           printf '\nSHA1 resource pack: %s\n' "$SHA" >> CATATAN.md
 
+          # Create GitHub Release
           gh release create "v$V" target/*.jar borderland-resourcepack.zip \
             --title "Borderland $V" \
             --notes-file CATATAN.md
-          
